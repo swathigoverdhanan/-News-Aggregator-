@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🗞 News Aggregator</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+      color: white;
+      text-align: center;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 20px;
+    }
+
+    select, button {
+      padding: 10px;
+      border: none;
+      border-radius: 5px;
+      margin: 5px;
+      font-size: 1rem;
+    }
+
+    button {
+      background-color: #ff9800;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #e68900;
+    }
+
+    #newsContainer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+      margin-top: 30px;
+    }
+
+    .news-card {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      width: 300px;
+      overflow: hidden;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      transition: transform 0.2s;
+    }
+
+    .news-card:hover {
+      transform: scale(1.03);
+    }
+
+    .news-card img {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
+    }
+
+    .news-content {
+      padding: 10px;
+    }
+
+    .news-content h3 {
+      font-size: 1.1rem;
+      margin: 10px 0 5px;
+    }
+
+    .news-content p {
+      font-size: 0.9rem;
+      color: #ddd;
+    }
+
+    .news-content a {
+      color: #ff9800;
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    .news-content a:hover {
+      text-decoration: underline;
+    }
+
+    #loadingSpinner {
+      display: none;
+      margin-top: 20px;
+    }
+
+    .spinner {
+      border: 6px solid rgba(255, 255, 255, 0.3);
+      border-top: 6px solid #ff9800;
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      animation: spin 1s linear infinite;
+      margin: auto;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .error {
+      color: #ffeb3b;
+      margin-top: 15px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h1>🗞 Latest News Aggregator</h1>
+
+  <div>
+    <select id="categorySelect">
+      <option value="general">General</option>
+      <option value="technology">Technology</option>
+      <option value="business">Business</option>
+      <option value="entertainment">Entertainment</option>
+      <option value="sports">Sports</option>
+      <option value="science">Science</option>
+      <option value="health">Health</option>
+    </select>
+    <button id="filterBtn">Filter News</button>
+  </div>
+
+  <div id="loadingSpinner">
+    <div class="spinner"></div>
+  </div>
+
+  <div id="errorMsg" class="error"></div>
+
+  <div id="newsContainer"></div>
+
+  <script>
+    const apiKey = "YOUR_API_KEY_HERE"; // Replace with your NewsAPI key
+    const newsContainer = document.getElementById("newsContainer");
+    const categorySelect = document.getElementById("categorySelect");
+    const filterBtn = document.getElementById("filterBtn");
+    const loadingSpinner = document.getElementById("loadingSpinner");
+    const errorMsg = document.getElementById("errorMsg");
+
+    // --- Fetch top headlines using Promises (.then chain) ---
+    function fetchTopHeadlines() {
+      showSpinner(true);
+      const url = `https://newsapi.org/v2/top-headlines?country=us&apiKey=${apiKey}`;
+      fetch(url)
+        .then(res => {
+          if (!res.ok) throw new Error("Network error");
+          return res.json();
+        })
+        .then(data => {
+          if (data.status === "error") throw new Error(data.message);
+          displayNews(data.articles);
+          errorMsg.textContent = "";
+        })
+        .catch(err => showError(err.message))
+        .finally(() => showSpinner(false));
+    }
+
+    // --- Fetch filtered news using async/await ---
+    async function fetchFilteredNews(category) {
+      try {
+        showSpinner(true);
+        const url = `https://newsapi.org/v2/top-headlines?country=us&category=${category}&apiKey=${apiKey}`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("Network error");
+        const data = await response.json();
+
+        if (data.status === "error") throw new Error(data.message);
+        displayNews(data.articles);
+        sessionStorage.setItem("lastCategory", category);
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        showSpinner(false);
+      }
+    }
+
+    // --- Display news cards ---
+    function displayNews(articles) {
+      newsContainer.innerHTML = "";
+      if (!articles || articles.length === 0) {
+        newsContainer.innerHTML = "<p>No articles found.</p>";
+        return;
+      }
+
+      articles.forEach(article => {
+        const card = document.createElement("div");
+        card.className = "news-card";
+        card.innerHTML = `
+          <img src="${article.urlToImage || "https://via.placeholder.com/300x180"}" alt="News Image" />
+          <div class="news-content">
+            <h3>${article.title}</h3>
+            <p>${article.description || "No description available."}</p>
+            <a href="${article.url}" target="_blank">Read More →</a>
+          </div>
+        `;
+        newsContainer.appendChild(card);
+      });
+    }
+
+    // --- Show/hide loading spinner ---
+    function showSpinner(show) {
+      loadingSpinner.style.display = show ? "block" : "none";
+    }
+
+    // --- Show error message ---
+    function showError(message) {
+      errorMsg.textContent = message;
+      setTimeout(() => (errorMsg.textContent = ""), 5000);
+    }
+
+    // --- Handle filter button click ---
+    filterBtn.addEventListener("click", () => {
+      const selectedCategory = categorySelect.value;
+      fetchFilteredNews(selectedCategory);
+    });
+
+    // --- Load last selected category from sessionStorage ---
+    window.addEventListener("load", () => {
+      const lastCategory = sessionStorage.getItem("lastCategory");
+      if (lastCategory) {
+        categorySelect.value = lastCategory;
+        fetchFilteredNews(lastCategory);
+      } else {
+        fetchTopHeadlines();
+      }
+    });
+  </script>
+</body>
+</html>
